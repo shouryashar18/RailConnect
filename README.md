@@ -1,55 +1,59 @@
 # RailConnect 🚆
 
-**RailConnect** is a Railway Reservation Backend API built using Python, FastAPI, SQLModel, and SQLite. It provides a structured backend for railway reservations, including user authentication, train management, train search, ticket booking, PNR generation, and booking cancellation.
+**RailConnect** is a railway reservation backend API built using Python, FastAPI, SQLModel, and SQLite. It allows passengers to register, log in, search for trains, book tickets, receive a unique PNR, view their bookings, and cancel tickets.
+
+Administrators can manage train information, routes, fares, and seat availability through protected APIs.
 
 ## Features
 
-### User Authentication
-- User Registration and Login
-- JWT-based Authentication
-- Secure Password Hashing using Argon2
-- User Profile Management
-- Logout with Token Revocation
-- Forgot Password and Reset Password
-- Protected User-specific Routes
+### User Accounts
+- User registration and login
+- JWT-based authentication
+- Secure password hashing using Argon2
+- User profile management
+- Logout with token revocation
+- Forgot password and reset password
+- Password reset tokens with expiration and single-use validation
 
-### Train Management (Admin)
-- Add New Trains
-- Update Train Details
-- Deactivate Trains
-- Manage Train Routes and Timings
-- Set Train Fare and Seat Capacity
-- Admin Authentication and Authorization
+### Admin Management
+- Admin authentication and authorization
+- Add new trains
+- Update train details
+- Deactivate trains
+- Manage train fares and seat availability
 
 ### Train Search
-- Search Trains by Source and Destination
-- Filter Trains by Journey Date
-- View Departure and Arrival Timings
-- Check Ticket Fare
-- View Available Seats
-- Exclude Inactive Trains from Search
+- Search trains by source and destination
+- Filter trains by journey date
+- View departure and arrival timings
+- Check ticket fare and available seats
+- Exclude inactive trains from search results
 
 ### Ticket Booking
-- Book Train Tickets
-- Automatic PNR Generation
-- View Personal Booking History
-- Cancel Existing Bookings
-- Automatic Seat Availability Updates
-- Prevent Repeated Booking Cancellation
-- Validate Train and Seat Availability
+- Book tickets for available trains
+- Generate unique PNR numbers
+- View personal booking history
+- Cancel existing bookings
+- Restore seats after cancellation
+- Prevent repeated cancellation and seat release
+
+### Database
+- SQLite database
+- SQLModel-based database models
+- User, Train, Booking, RevokedToken, and PasswordResetToken tables
 
 ## Tech Stack
 
-| Technology | Purpose |
-|---|---|
-| Python | Programming Language |
-| FastAPI | Backend Framework |
-| SQLModel | ORM and Database Models |
-| SQLite | Database |
-| Pydantic | Data Validation |
-| PyJWT | JWT Authentication |
-| pwdlib (Argon2) | Password Hashing |
-| Uvicorn | ASGI Server |
+- Python 3.11+
+- FastAPI
+- Uvicorn
+- SQLModel
+- SQLite
+- Pydantic
+- PyJWT
+- pwdlib with Argon2
+- Pytest
+- HTTPX
 
 ## Project Structure
 
@@ -58,51 +62,55 @@ RailConnect/
 │
 ├── app/
 │   ├── __init__.py
-│   ├── database.py
 │   ├── main.py
+│   ├── database.py
 │   ├── models.py
 │   ├── schemas.py
 │   └── security.py
 │
+├── tests/
+│   └── test_api.py
+│
+├── screenshots/
+│
 ├── .gitignore
 ├── requirements.txt
-├── .env
-├── railconnect.db
-└── README.md
+├── README.md
+└── .env.example
 ```
 
 ## Installation and Setup
 
-### 1. Clone the Repository
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/shouryashar18/RailConnect.git
 cd RailConnect
 ```
 
-### 2. Create a Virtual Environment
+### 2. Create a virtual environment
 
 ```bash
 python -m venv .venv
 ```
 
-### 3. Activate Virtual Environment
+### 3. Activate the environment
 
-For Windows:
+Windows:
 
 ```bash
 .venv\Scripts\activate
 ```
 
-### 4. Install Dependencies
+### 4. Install dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 5. Configure Environment Variables
+### 5. Configure environment variables
 
-Create a `.env` file in the project root directory.
+Create a `.env` file in the project root:
 
 ```env
 SECRET_KEY=your_secret_key
@@ -110,25 +118,97 @@ ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=30
 ```
 
-Use a secure secret key and never upload your actual `.env` file to GitHub.
+Never upload your actual `.env` file or secret keys to GitHub.
 
-### 6. Run the Application
+### 6. Run the application
 
 ```bash
 python -m uvicorn app.main:app --reload
 ```
 
+The API will be available at:
+
+http://127.0.0.1:8000
+
 ## API Documentation
 
-Once the application is running, access:
+FastAPI Swagger documentation:
 
-- **Swagger UI:** http://127.0.0.1:8000/docs
-- **ReDoc:** http://127.0.0.1:8000/redoc
+http://127.0.0.1:8000/docs
 
-## API Endpoints
+### Important API Endpoints
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/register` | Register a new user |
-| POST | `/login` | User login and token generation |
-| GET | `/me
+| POST | `/register` | Register a user |
+| POST | `/login` | User login |
+| GET | `/me` | View logged-in user profile |
+| POST | `/logout` | Logout and revoke token |
+| POST | `/forgot-password` | Request password reset |
+| POST | `/reset-password` | Reset password |
+| POST | `/trains` | Add a train (Admin) |
+| GET | `/trains` | View active trains |
+| GET | `/trains/search` | Search trains |
+| PUT | `/trains/{train_id}` | Update train (Admin) |
+| DELETE | `/trains/{train_id}` | Deactivate train (Admin) |
+| POST | `/bookings` | Book a ticket |
+| GET | `/my-bookings` | View personal bookings |
+| POST | `/bookings/{booking_id}/cancel` | Cancel a booking |
+
+## Running Tests
+
+Run the automated API tests using:
+
+```bash
+python -m pytest -v
+```
+
+The test suite covers:
+- Home endpoint
+- User registration
+- Successful login
+- Invalid login
+- Train search
+- Unauthorized booking history access
+- Ticket booking and cancellation
+
+## Screenshots
+
+### API Documentation
+![API Documentation](APIDocumentation.png)
+
+### User Registration
+![User Registration](register.png)
+
+### Train Search
+![Train Search](trainsearch,png.png)
+
+### Ticket Booking
+![Ticket Booking](booking.png)
+
+### My Bookings
+![My Bookings](mybookings.png)
+
+### Forgot Password
+![Forgot Password](forgotPass.png)
+
+### Reset Password
+![Reset Password](ResetPass.png)
+
+## Future Improvements
+
+- Dedicated station and route management
+- Automated email delivery for password reset
+- Payment status simulation
+- More comprehensive automated tests
+- Improved concurrency testing for simultaneous bookings
+
+## Author
+
+**Shourya Sharma**
+
+B.Tech Student | Artificial Intelligence
+
+GitHub: [shouryashar18](https://github.com/shouryashar18)
+
+Project Repository: [RailConnect](https://github.com/shouryashar18/RailConnect)
