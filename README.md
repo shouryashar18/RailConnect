@@ -1,33 +1,55 @@
 # RailConnect 🚆
 
-**RailConnect** is a Railway Reservation Backend API developed using Python, FastAPI, SQLModel, and SQLite. It provides essential railway booking functionalities, including user authentication, train management, train searching, ticket booking, PNR generation, and booking cancellation.
+**RailConnect** is a Railway Reservation Backend API built using Python, FastAPI, SQLModel, and SQLite. It provides a structured backend for railway reservations, including user authentication, train management, train search, ticket booking, PNR generation, and booking cancellation.
 
 ## Features
 
+### User Authentication
 - User Registration and Login
 - JWT-based Authentication
-- Secure Password Hashing
+- Secure Password Hashing using Argon2
+- User Profile Management
+- Logout with Token Revocation
+- Forgot Password and Reset Password
+- Protected User-specific Routes
+
+### Train Management (Admin)
+- Add New Trains
+- Update Train Details
+- Deactivate Trains
+- Manage Train Routes and Timings
+- Set Train Fare and Seat Capacity
 - Admin Authentication and Authorization
-- Add, Update, and Delete Trains
+
+### Train Search
 - Search Trains by Source and Destination
+- Filter Trains by Journey Date
+- View Departure and Arrival Timings
+- Check Ticket Fare
+- View Available Seats
+- Exclude Inactive Trains from Search
+
+### Ticket Booking
 - Book Train Tickets
 - Automatic PNR Generation
-- Seat Availability Management
-- Cancel Bookings and Restore Seats
-- Input Validation
-- SQLite Database Integration
-- Interactive API Documentation using Swagger UI
+- View Personal Booking History
+- Cancel Existing Bookings
+- Automatic Seat Availability Updates
+- Prevent Repeated Booking Cancellation
+- Validate Train and Seat Availability
 
 ## Tech Stack
 
-- **Language:** Python
-- **Framework:** FastAPI
-- **ORM:** SQLModel
-- **Database:** SQLite
-- **Authentication:** JWT
-- **Validation:** Pydantic
-- **Password Hashing:** Argon2
-- **Server:** Uvicorn
+| Technology | Purpose |
+|---|---|
+| Python | Programming Language |
+| FastAPI | Backend Framework |
+| SQLModel | ORM and Database Models |
+| SQLite | Database |
+| Pydantic | Data Validation |
+| PyJWT | JWT Authentication |
+| pwdlib (Argon2) | Password Hashing |
+| Uvicorn | ASGI Server |
 
 ## Project Structure
 
@@ -42,7 +64,8 @@ RailConnect/
 │   ├── schemas.py
 │   └── security.py
 │
-├── .venv/
+├── .gitignore
+├── requirements.txt
 ├── .env
 ├── railconnect.db
 └── README.md
@@ -53,7 +76,7 @@ RailConnect/
 ### 1. Clone the Repository
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
+git clone https://github.com/shouryashar18/RailConnect.git
 cd RailConnect
 ```
 
@@ -74,7 +97,7 @@ For Windows:
 ### 4. Install Dependencies
 
 ```bash
-pip install fastapi uvicorn sqlmodel "pwdlib[argon2]" email-validator PyJWT python-dotenv
+pip install -r requirements.txt
 ```
 
 ### 5. Configure Environment Variables
@@ -87,7 +110,7 @@ ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=30
 ```
 
-Use a secure secret key. Never upload your actual `.env` file to GitHub.
+Use a secure secret key and never upload your actual `.env` file to GitHub.
 
 ### 6. Run the Application
 
@@ -97,7 +120,7 @@ python -m uvicorn app.main:app --reload
 
 ## API Documentation
 
-Once the application is running, access the following URLs:
+Once the application is running, access:
 
 - **Swagger UI:** http://127.0.0.1:8000/docs
 - **ReDoc:** http://127.0.0.1:8000/redoc
@@ -108,61 +131,4 @@ Once the application is running, access the following URLs:
 |---|---|---|
 | POST | `/register` | Register a new user |
 | POST | `/login` | User login and token generation |
-| GET | `/me` | Get current user details |
-| POST | `/trains` | Add a train (Admin) |
-| GET | `/trains` | Get all trains |
-| GET | `/trains/search` | Search available trains |
-| PUT | `/trains/{train_id}` | Update train details (Admin) |
-| DELETE | `/trains/{train_id}` | Delete a train (Admin) |
-| POST | `/bookings` | Book a train ticket |
-| GET | `/my-bookings` | View personal bookings |
-| POST | `/bookings/{booking_id}/cancel` | Cancel a booking |
-
-## Database Models
-
-The application uses three main database models:
-
-- **User:** Stores user details, email, and authentication information.
-- **Train:** Stores train numbers, names, routes, and seat availability.
-- **Booking:** Stores passenger information, booking details, PNR, and booking status.
-
-## Security
-
-- Passwords are stored using secure hashing.
-- JWT-based authentication protects user-specific routes.
-- Admin authorization restricts administrative operations.
-- Pydantic validation checks incoming request data.
-- Database transactions help maintain booking and seat consistency.
-
-## Future Improvements
-
-- Frontend Integration
-- Payment Gateway Integration
-- Email and SMS Booking Notifications
-- Automated Testing
-- Cloud Deployment
-
-## Screenshots
-
-### 1. API Documentation
-![API Documentation](screenshots/APIDocumentation.png)
-
-### 2. User Registration
-![User Registration](screenshots/register.png)
-
-### 3. Train Search
-![Train Search](screenshots/trainsearch,png.png)
-
-### 4. Ticket Booking
-![Ticket Booking](screenshots/booking.png)
-
-### 5. My Bookings
-![My Bookings](screenshots/mybookings.png)
-
-## Author
-
-**Shourya Sharma**
-
-B.Tech – Artificial Intelligence
-
-GitHub: https://github.com/shouryashar18
+| GET | `/me
