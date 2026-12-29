@@ -21,6 +21,7 @@ class UserLogin(BaseModel):
     password: str
 
 
+
 class TrainCreate(BaseModel):
     train_number: str
     train_name: str
@@ -29,6 +30,8 @@ class TrainCreate(BaseModel):
     total_seats: int = Field(gt=0)
     departure_time: str
     arrival_time: str
+    fare: float = Field(gt=0)
+    journey_date: str
 
 
 class TrainRead(BaseModel):
@@ -41,6 +44,9 @@ class TrainRead(BaseModel):
     available_seats: int
     departure_time: str
     arrival_time: str
+    fare: float
+    journey_date: str
+    is_active: bool
 
 
 class BookingCreate(BaseModel):
@@ -62,3 +68,11 @@ class BookingRead(BaseModel):
 
 class UserAdminUpdate(BaseModel):
     is_admin: bool
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str = Field(min_length=8)

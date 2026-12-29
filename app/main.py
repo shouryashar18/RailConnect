@@ -1,20 +1,24 @@
+
+from datetime import datetime, timedelta, timezone
+import secrets
+
+import jwt
 from fastapi import FastAPI, HTTPException, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-import jwt
-from sqlmodel import Session, select
 from pwdlib import PasswordHash
-import random
-from app.models import Booking
-from app.schemas import BookingCreate, BookingRead
+from sqlalchemy import update
+from sqlmodel import Session, select
 
 from app.database import engine, create_db_and_tables
-from app.models import User
-from app.schemas import UserCreate, UserRead, UserLogin
+from app.models import User, Train, Booking, RevokedToken, PasswordResetToken
+from app.schemas import (
+    UserCreate, UserRead, UserLogin,
+    TrainCreate, TrainRead,
+    BookingCreate, BookingRead,
+    ForgotPasswordRequest, ResetPasswordRequest
+)
 from app.security import create_access_token, verify_access_token
-from app.models import Train
-from app.schemas import TrainCreate, TrainRead
-from sqlalchemy import update
-import secrets
+
 
 app = FastAPI(
     title="RailConnect API",
@@ -24,37 +28,6 @@ app = FastAPI(
 
 password_hash = PasswordHash.recommended()
 security = HTTPBearer()
-def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(security)
-):
-    token = credentials.credentials
-
-    try:
-        payload = verify_access_token(token)
-        user_id = payload.get("sub")
-
-        if user_id is None:
-            raise HTTPException(
-                status_code=401,
-                detail="Invalid token"
-            )
-
-    except jwt.InvalidTokenError:
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid or expired token"
-        )
-
-    with Session(engine) as session:
-        user = session.get(User, int(user_id))
-
-        if user is None:
-            raise HTTPException(
-                status_code=401,
-                detail="User not found"
-            )
-
-        return user
 
 
 @app.on_event("startup")
@@ -70,75 +43,44 @@ def home():
     }
 
 
-@app.post("/register", response_model=UserRead)
-def register_user(user_data: UserCreate):
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials = Depends(security)
+):
+    token = credentials.credentials
+
+    try:
+        payload = verify_access_token(token)
+        user_id = payload.get("sub")
+        token_id = payload.get("jti")
+
+        if user_id is None or token_id is None:
+            raise HTTPException(status_code=401, detail="Invalid token")
+
+    except jwt.InvalidTokenError:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired token"
+        )
 
     with Session(engine) as session:
-
-        # Check if email already exists
-        statement = select(User).where(
-            User.email == user_data.email
-        )
-        existing_user = session.exec(statement).first()
-
-        if existing_user:
-            raise HTTPException(
-                status_code=400,
-                detail="Email already registered"
+        revoked = session.exec(
+            select(RevokedToken).where(
+                RevokedToken.jti == token_id
             )
+        ).first()
 
-        # Hash the password
-        hashed_password = password_hash.hash(user_data.password)
-
-        # Create new user
-        new_user = User(
-            full_name=user_data.full_name,
-            email=user_data.email,
-            hashed_password=hashed_password
-        )
-
-        # Save user in database
-        session.add(new_user)
-        session.commit()
-        session.refresh(new_user)
-
-        return new_user
-
-@app.post("/login")
-def login_user(user_data: UserLogin):
-
-    with Session(engine) as session:
-
-        statement = select(User).where(
-            User.email == user_data.email
-        )
-
-        user = session.exec(statement).first()
-        print("USER FOUND:", user is not None)
-
-        if not user or not password_hash.verify(
-            user_data.password,
-            user.hashed_password
-        ):
+        if revoked:
             raise HTTPException(
                 status_code=401,
-                detail="Invalid email or password"
+                detail="Token has been revoked. Please login again."
             )
 
-        token = create_access_token({
-            "sub": str(user.id)
-        })
+        user = session.get(User, int(user_id))
 
-        return {
-            "access_token": token,
-            "token_type": "bearer"
-        }
+        if not user:
+            raise HTTPException(status_code=401, detail="User not found")
 
-@app.get("/me", response_model=UserRead)
-def read_current_user(
-    current_user: User = Depends(get_current_user)
-):
-    return current_user
+        return user
 
 
 def get_current_admin(
@@ -153,12 +95,173 @@ def get_current_admin(
     return current_user
 
 
+@app.post("/register", response_model=UserRead)
+def register_user(user_data: UserCreate):
+    with Session(engine) as session:
+        existing_user = session.exec(
+            select(User).where(User.email == user_data.email)
+        ).first()
+
+        if existing_user:
+            raise HTTPException(
+                status_code=400,
+                detail="Email already registered"
+            )
+
+        new_user = User(
+            full_name=user_data.full_name,
+            email=user_data.email,
+            hashed_password=password_hash.hash(user_data.password)
+        )
+
+        session.add(new_user)
+        session.commit()
+        session.refresh(new_user)
+
+        return new_user
+
+
+@app.post("/login")
+def login_user(user_data: UserLogin):
+    with Session(engine) as session:
+        user = session.exec(
+            select(User).where(User.email == user_data.email)
+        ).first()
+
+        if not user or not password_hash.verify(
+            user_data.password,
+            user.hashed_password
+        ):
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid email or password"
+            )
+
+        token = create_access_token({"sub": str(user.id)})
+
+        return {
+            "access_token": token,
+            "token_type": "bearer"
+        }
+
+
+@app.get("/me", response_model=UserRead)
+def read_current_user(
+    current_user: User = Depends(get_current_user)
+):
+    return current_user
+
+
+@app.post("/logout")
+def logout_user(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    current_user: User = Depends(get_current_user)
+):
+    payload = verify_access_token(credentials.credentials)
+    token_id = payload["jti"]
+
+    with Session(engine) as session:
+        existing = session.exec(
+            select(RevokedToken).where(
+                RevokedToken.jti == token_id
+            )
+        ).first()
+
+        if not existing:
+            session.add(RevokedToken(jti=token_id))
+            session.commit()
+
+    return {"message": "Logout successful"}
+
+
+@app.post("/forgot-password")
+def forgot_password(request: ForgotPasswordRequest):
+    with Session(engine) as session:
+        user = session.exec(
+            select(User).where(User.email == request.email)
+        ).first()
+
+        if not user:
+            return {
+                "message": "If the account exists, a reset token has been generated."
+            }
+
+        reset_token = secrets.token_urlsafe(32)
+
+        reset_record = PasswordResetToken(
+            user_id=user.id,
+            token=reset_token,
+            expires_at=datetime.now(timezone.utc) + timedelta(minutes=15)
+        )
+
+        session.add(reset_record)
+        session.commit()
+
+        return {
+            "message": "Password reset token generated. Valid for 15 minutes.",
+            "development_reset_token": reset_token
+        }
+
+
+@app.post("/reset-password")
+def reset_password(request: ResetPasswordRequest):
+    with Session(engine) as session:
+        reset_record = session.exec(
+            select(PasswordResetToken).where(
+                PasswordResetToken.token == request.token
+            )
+        ).first()
+
+        if not reset_record or reset_record.used:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid or already used reset token"
+            )
+
+        expiry = reset_record.expires_at
+
+        if expiry.tzinfo is None:
+            expiry = expiry.replace(tzinfo=timezone.utc)
+
+        if expiry <= datetime.now(timezone.utc):
+            raise HTTPException(
+                status_code=400,
+                detail="Reset token has expired"
+            )
+
+        user = session.get(User, reset_record.user_id)
+
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+
+        user.hashed_password = password_hash.hash(request.new_password)
+        reset_record.used = True
+
+        session.add(user)
+        session.add(reset_record)
+        session.commit()
+
+        return {"message": "Password reset successful. Please login again."}
+
+
 @app.post("/trains", response_model=TrainRead)
 def add_train(
     train_data: TrainCreate,
     current_admin: User = Depends(get_current_admin)
 ):
     with Session(engine) as session:
+        existing_train = session.exec(
+            select(Train).where(
+                Train.train_number == train_data.train_number
+            )
+        ).first()
+
+        if existing_train:
+            raise HTTPException(
+                status_code=400,
+                detail="Train number already exists"
+            )
+
         new_train = Train(
             train_number=train_data.train_number,
             train_name=train_data.train_name,
@@ -167,7 +270,10 @@ def add_train(
             total_seats=train_data.total_seats,
             available_seats=train_data.total_seats,
             departure_time=train_data.departure_time,
-            arrival_time=train_data.arrival_time
+            arrival_time=train_data.arrival_time,
+            fare=train_data.fare,
+            journey_date=train_data.journey_date,
+            is_active=True
         )
 
         session.add(new_train)
@@ -187,19 +293,27 @@ def update_train(
         train = session.get(Train, train_id)
 
         if not train:
-            raise HTTPException(
-                status_code=404,
-                detail="Train not found"
-            )
+            raise HTTPException(status_code=404, detail="Train not found")
 
-        # Calculate already booked seats
         booked_seats = train.total_seats - train.available_seats
 
-        # New capacity cannot be less than booked seats
         if train_data.total_seats < booked_seats:
             raise HTTPException(
                 status_code=400,
-                detail=f"Cannot reduce capacity below {booked_seats} booked seats"
+                detail="Cannot reduce capacity below booked seats"
+            )
+
+        duplicate = session.exec(
+            select(Train).where(
+                Train.train_number == train_data.train_number,
+                Train.id != train_id
+            )
+        ).first()
+
+        if duplicate:
+            raise HTTPException(
+                status_code=400,
+                detail="Train number already exists"
             )
 
         train.train_number = train_data.train_number
@@ -207,12 +321,11 @@ def update_train(
         train.source = train_data.source
         train.destination = train_data.destination
         train.total_seats = train_data.total_seats
-
-        # Adjust available seats
         train.available_seats = train_data.total_seats - booked_seats
-
         train.departure_time = train_data.departure_time
         train.arrival_time = train_data.arrival_time
+        train.fare = train_data.fare
+        train.journey_date = train_data.journey_date
 
         session.add(train)
         session.commit()
@@ -222,7 +335,7 @@ def update_train(
 
 
 @app.delete("/trains/{train_id}")
-def delete_train(
+def deactivate_train(
     train_id: int,
     current_admin: User = Depends(get_current_admin)
 ):
@@ -230,50 +343,37 @@ def delete_train(
         train = session.get(Train, train_id)
 
         if not train:
-            raise HTTPException(
-                status_code=404,
-                detail="Train not found"
-            )
+            raise HTTPException(status_code=404, detail="Train not found")
 
-        # Check whether bookings exist
-        statement = select(Booking).where(
-            Booking.train_id == train_id
-        )
-        bookings = session.exec(statement).first()
-
-        if bookings:
-            raise HTTPException(
-                status_code=400,
-                detail="Cannot delete train because booking records exist"
-            )
-
-        session.delete(train)
+        train.is_active = False
+        session.add(train)
         session.commit()
 
-        return {
-            "message": "Train deleted successfully"
-        }
+        return {"message": "Train deactivated successfully"}
 
 
 @app.get("/trains", response_model=list[TrainRead])
 def get_all_trains():
-
     with Session(engine) as session:
-        trains = session.exec(select(Train)).all()
-        return trains
+        statement = select(Train).where(Train.is_active == True)
+        return session.exec(statement).all()
+
 
 @app.get("/trains/search", response_model=list[TrainRead])
-def search_trains(source: str, destination: str):
-
+def search_trains(
+    source: str,
+    destination: str,
+    journey_date: str
+):
     with Session(engine) as session:
         statement = select(Train).where(
             Train.source == source,
-            Train.destination == destination
+            Train.destination == destination,
+            Train.journey_date == journey_date,
+            Train.is_active == True
         )
 
-        trains = session.exec(statement).all()
-        return trains
-
+        return session.exec(statement).all()
 
 
 @app.post("/bookings", response_model=BookingRead)
@@ -283,7 +383,6 @@ def book_ticket(
 ):
     with Session(engine) as session:
         try:
-            # Check train exists
             train = session.get(Train, booking_data.train_id)
 
             if not train:
@@ -292,12 +391,18 @@ def book_ticket(
                     detail="Train not found"
                 )
 
-            # Atomically reserve one seat
+            if not train.is_active:
+                raise HTTPException(
+                    status_code=400,
+                    detail="This train is currently inactive"
+                )
+
             statement = (
                 update(Train)
                 .where(
                     Train.id == booking_data.train_id,
-                    Train.available_seats > 0
+                    Train.available_seats > 0,
+                    Train.is_active == True
                 )
                 .values(
                     available_seats=Train.available_seats - 1
@@ -309,10 +414,9 @@ def book_ticket(
             if result.rowcount == 0:
                 raise HTTPException(
                     status_code=400,
-                    detail="No seats available"
+                    detail="No seats available or train inactive"
                 )
 
-            # Create booking
             new_booking = Booking(
                 user_id=current_user.id,
                 train_id=booking_data.train_id,
@@ -342,8 +446,7 @@ def get_my_bookings(
             Booking.user_id == current_user.id
         )
 
-        bookings = session.exec(statement).all()
-        return bookings
+        return session.exec(statement).all()
 
 
 @app.post("/bookings/{booking_id}/cancel")
@@ -352,7 +455,6 @@ def cancel_booking(
     current_user: User = Depends(get_current_user)
 ):
     with Session(engine) as session:
-
         booking = session.get(Booking, booking_id)
 
         if not booking:

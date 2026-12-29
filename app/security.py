@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 import os
 import jwt
+import secrets
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -22,7 +23,10 @@ def create_access_token(data: dict):
         minutes=ACCESS_TOKEN_EXPIRE_MINUTES
     )
 
-    to_encode.update({"exp": expire})
+    to_encode.update({
+        "exp": expire,
+        "jti": secrets.token_urlsafe(16)
+    })
 
     return jwt.encode(
         to_encode,
