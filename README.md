@@ -142,6 +142,23 @@ The application uses three main database models:
 - Automated Testing
 - Cloud Deployment
 
+## Screenshots
+
+### 1. API Documentation
+![API Documentation](screenshots/APIDocumentation.png)
+
+### 2. User Registration
+![User Registration](screenshots/register.png)
+
+### 3. Train Search
+![Train Search](screenshots/trainsearch,png.png)
+
+### 4. Ticket Booking
+![Ticket Booking](screenshots/booking.png)
+
+### 5. My Bookings
+![My Bookings](screenshots/mybookings.png)
+
 ## Author
 
 **Shourya Sharma**
